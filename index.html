@@ -1,0 +1,823 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#063f3b">
+<title>BuildLedger | Home Construction Expenses</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<!-- ================= LOGIN PAGE ================= -->
+
+<section class="login-screen" id="loginScreen">
+
+    <div class="login-decoration decoration-one"></div>
+    <div class="login-decoration decoration-two"></div>
+
+    <div class="login-container">
+
+        <!-- BRAND SECTION -->
+        <div class="login-brand">
+            <div class="login-logo">
+                <i class="fa-solid fa-house"></i>
+            </div>
+
+            <h1>BuildLedger</h1>
+            <p>HOME CONSTRUCTION MANAGEMENT</p>
+        </div>
+
+        <!-- LOGIN CARD -->
+        <div class="login-card">
+
+            <div class="login-heading">
+                <div class="login-welcome-icon">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+
+                <h2>Welcome Back</h2>
+                <p>Sign in to manage your construction expenses.</p>
+            </div>
+
+            <form id="loginForm">
+
+                <div class="login-field">
+                    <label for="loginEmail">Email Address</label>
+
+                    <div class="login-input-wrapper">
+                        <i class="fa-regular fa-envelope"></i>
+
+                        <input
+                            type="email"
+                            id="loginEmail"
+                            placeholder="Enter your email address"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div class="login-field">
+                    <label for="loginPassword">Password</label>
+
+                    <div class="login-input-wrapper">
+                        <i class="fa-solid fa-lock"></i>
+
+                        <input
+                            type="password"
+                            id="loginPassword"
+                            placeholder="Enter your password"
+                            autocomplete="current-password"
+                            minlength="6"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            id="passwordToggle"
+                            aria-label="Show password"
+                        >
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="login-options">
+
+                    <label class="remember-option">
+                        <input type="checkbox" id="rememberMe">
+                        <span class="custom-checkbox"></span>
+                        Remember me
+                    </label>
+
+                    <button
+                        type="button"
+                        class="forgot-password"
+                        id="forgotPassword"
+                    >
+                        Forgot Password?
+                    </button>
+
+                </div>
+
+                <button type="submit" class="login-submit" id="loginButton">
+                    <span>Sign In</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+
+                <div class="login-error" id="loginError" role="alert"></div>
+
+            </form>
+
+            <div class="login-divider">
+                <span></span>
+                <p>SECURE ACCESS</p>
+                <span></span>
+            </div>
+
+            <div class="login-security">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>Your project data is accessible to authorized users only.</span>
+            </div>
+
+        </div>
+
+        <div class="login-footer">
+            <p>© 2026 BuildLedger. All rights reserved.</p>
+            <p>Home Construction Expense Tracker</p>
+        </div>
+
+    </div>
+</section>
+
+
+<!-- ================= MAIN APPLICATION ================= -->
+
+<div class="app-shell" id="appShell" hidden>
+
+<aside class="sidebar" id="sidebar">
+
+    <a class="brand" href="#">
+        <span class="brand-mark">
+            <i class="fa-solid fa-house"></i>
+        </span>
+
+        <span>
+            <strong>BuildLedger</strong>
+            <small>HOME CONSTRUCTION</small>
+        </span>
+    </a>
+
+    <div class="side-label">WORKSPACE</div>
+
+    <nav class="side-nav">
+
+        <button class="nav-link active" data-page="dashboard">
+            <span><i class="fa-solid fa-chart-pie"></i></span>
+            Dashboard
+        </button>
+
+        <button class="nav-link" data-page="add">
+            <span><i class="fa-solid fa-circle-plus"></i></span>
+            Add Expense
+        </button>
+
+        <button class="nav-link" data-page="transactions">
+            <span><i class="fa-solid fa-table-list"></i></span>
+            All Transactions
+        </button>
+
+    </nav>
+
+    <div class="sidebar-bottom">
+
+        <div class="profile-avatar" id="sidebarAvatar">BS</div>
+
+        <div class="profile-info">
+            <strong id="sidebarUserName">Home Project</strong>
+            <small id="sidebarUserEmail">Expense workspace</small>
+        </div>
+
+        <button class="logout-icon" id="logoutButton" title="Logout">
+            <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+
+    </div>
+
+</aside>
+
+
+<main class="main-area">
+
+    <header class="topbar">
+
+        <button class="mobile-menu" id="menuToggle">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+
+        <div class="breadcrumb">
+            Workspace <span>/</span>
+            <strong id="crumb">Dashboard</strong>
+        </div>
+
+        <div class="topbar-right">
+            <span class="status-dot"></span>
+            <span class="connection-label">Live database</span>
+            <div class="profile-wrap">
+                <button class="top-avatar profile-trigger" id="profileTrigger" type="button" aria-label="Open profile menu" aria-expanded="false">
+                    <span id="topAvatar">BS</span>
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+                <div class="profile-dropdown" id="profileDropdown" hidden>
+                    <div class="profile-dropdown-user">
+                        <strong id="menuUserName">User</strong>
+                        <small id="menuUserEmail">user@example.com</small>
+                    </div>
+                    <button type="button" id="topLogoutButton" class="profile-logout">
+                        <i class="fa-solid fa-right-from-bracket"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </header>
+
+
+    <!-- ================= DASHBOARD ================= -->
+
+    <section class="page active" id="page-dashboard">
+
+        <div class="page-heading">
+
+            <div>
+                <p class="eyebrow">OVERVIEW</p>
+                <h1>Dashboard</h1>
+                <p class="subheading">
+                    Track your home construction expenditure at a glance.
+                </p>
+            </div>
+
+            <div class="heading-actions">
+
+                <select id="dashboardPeriod" class="select-control">
+                    <option value="all">All Time</option>
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                    <option value="2024">2024</option>
+                </select>
+
+                <select id="dashboardFloor" class="select-control">
+                    <option value="all">All Floors</option>
+                    <option value="Top Floor">Top Floor</option>
+                </select>
+
+            </div>
+
+        </div>
+
+
+        <!-- SUMMARY CARDS -->
+
+        <div class="summary-grid">
+
+            <article class="summary-card total-card">
+                <div class="summary-icon">
+                    <i class="fa-solid fa-indian-rupee-sign"></i>
+                </div>
+
+                <div>
+                    <span>Total Expenditure</span>
+                    <strong id="totalSpend">₹55,45,186</strong>
+                    <small>Across both floors</small>
+                </div>
+
+                <div class="card-glow"></div>
+            </article>
+
+
+            <article class="summary-card">
+                <div class="summary-icon green">
+                    <i class="fa-solid fa-house"></i>
+                </div>
+
+                <div>
+                    <span>Top Floor</span>
+                    <strong id="groundSpend">₹27,55,223</strong>
+                    <small>Top floor expenses</small>
+                </div>
+            </article>
+
+
+            <article class="summary-card">
+                <div class="summary-icon amber">
+                    <i class="fa-solid fa-house"></i>
+                </div>
+
+                <div>
+                    <span>Other Floors</span>
+                    <strong id="firstSpend">₹27,89,963</strong>
+                    <small>Other floor expenses</small>
+                </div>
+            </article>
+
+
+            <article class="summary-card">
+                <div class="summary-icon purple">
+                    <i class="fa-solid fa-receipt"></i>
+                </div>
+
+                <div>
+                    <span>Total Entries</span>
+                    <strong id="entryCount">1,459</strong>
+                    <small>Expense records</small>
+                </div>
+            </article>
+
+        </div>
+
+
+        <!-- CHARTS -->
+
+        <div class="dashboard-grid">
+
+            <article class="panel chart-panel monthly-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <h2>Monthly Expenditure</h2>
+                        <p>Expense trend over time</p>
+                    </div>
+
+                    <span class="panel-tag">₹ INR</span>
+                </div>
+
+                <div class="chart-wrap">
+                    <canvas id="monthlyChart"></canvas>
+                </div>
+
+            </article>
+
+
+            <article class="panel chart-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <h2>Expense by Type</h2>
+                        <p>Distribution across categories</p>
+                    </div>
+
+                    <button class="text-button" data-go="transactions">
+                        View details
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </button>
+                </div>
+
+                <div class="type-chart-layout">
+
+                    <div class="donut-wrap">
+                        <canvas id="typeChart"></canvas>
+
+                        <div class="donut-center">
+                            <strong>₹55.45L</strong>
+                            <small>Total spent</small>
+                        </div>
+                    </div>
+
+                    <div class="legend-list" id="typeLegend"></div>
+
+                </div>
+
+            </article>
+
+
+            <!-- FLOOR COMPARISON -->
+
+            <article class="panel floor-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <h2>Floor-wise Comparison</h2>
+                        <p>Spending split by floor</p>
+                    </div>
+                </div>
+
+                <div class="floor-row">
+
+                    <div class="floor-label">
+                        <span>Top Floor</span>
+                        <strong id="groundPercent">49.7%</strong>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-fill ground-fill"
+                             id="groundBar"
+                             style="width:49.7%">
+                        </div>
+                    </div>
+
+                    <strong class="floor-value" id="groundBarValue">
+                        ₹27,55,223
+                    </strong>
+
+                </div>
+
+
+                <div class="floor-row">
+
+                    <div class="floor-label">
+                        <span>Other Floors</span>
+                        <strong id="firstPercent">50.3%</strong>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-fill first-fill"
+                             id="firstBar"
+                             style="width:50.3%">
+                        </div>
+                    </div>
+
+                    <strong class="floor-value" id="firstBarValue">
+                        ₹27,89,963
+                    </strong>
+
+                </div>
+
+            </article>
+
+
+            <!-- AVERAGE EXPENSE -->
+
+            <article class="panel metric-panel">
+
+                <div class="metric-icon">
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                </div>
+
+                <span>Average Expense / Entry</span>
+                <strong id="averageSpend">₹3,800</strong>
+                <small>Based on recorded entries</small>
+
+            </article>
+
+        </div>
+
+
+        <!-- RECENT EXPENSES -->
+
+        <article class="panel recent-panel">
+
+            <div class="panel-heading">
+
+                <div>
+                    <h2>Recent Expenses</h2>
+                    <p>Your latest recorded transactions</p>
+                </div>
+
+                <button class="text-button" data-go="transactions">
+                    View all transactions
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+
+            </div>
+
+            <div class="table-scroll">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Item Name</th>
+                            <th>Floor</th>
+                            <th>Type</th>
+                            <th>Paid To</th>
+                            <th class="align-right">Amount</th>
+                            
+                        </tr>
+                    </thead>
+
+                    <tbody id="recentTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </article>
+
+    </section>
+
+
+    <!-- ================= ADD EXPENSE ================= -->
+
+    <section class="page" id="page-add">
+
+        <div class="page-heading">
+
+            <div>
+                <p class="eyebrow">NEW RECORD</p>
+                <h1>Add Expense</h1>
+                <p class="subheading">
+                    Enter the details of a construction expense.
+                </p>
+            </div>
+
+            <span class="draft-pill">
+                <span></span> Connected to database
+            </span>
+
+        </div>
+
+
+        <div class="form-layout">
+
+            <article class="panel form-panel">
+
+                <div class="form-title">
+
+                    <div class="form-title-icon">
+                        <i class="fa-solid fa-circle-plus"></i>
+                    </div>
+
+                    <div>
+                        <h2>Expense Details</h2>
+                        <p>Fields marked with <b>*</b> are required.</p>
+                    </div>
+
+                </div>
+
+
+                <form id="expenseForm">
+
+                    <div class="form-grid">
+
+                        <label>
+                            <span class="field-label">Date <b>*</b></span>
+                            <input type="date" id="date" required>
+                        </label>
+
+
+                        <label>
+                            <span class="field-label">
+                                Floor
+                                <span class="optional-label">Optional</span>
+                            </span>
+
+                            <select id="floor">
+                                <option value="">Select floor (optional)</option>
+                                <option value="Top Floor" selected>Top Floor</option>
+                            </select>
+                        </label>
+
+
+                        <label class="span-2">
+                            <span class="field-label">Item Name <b>*</b></span>
+                            <input type="text" id="item"
+                                   placeholder="e.g. Cement, Tiles, Electrical Wiring"
+                                   required>
+                        </label>
+
+
+                        <label>
+                            <span class="field-label">Type <b>*</b></span>
+
+                            <select id="type" required>
+                                <option>Material</option>
+                                <option>Building</option>
+                                <option>Labor Cost</option>
+                                <option>Electrical Labour</option>
+                                <option>Engineer</option>
+                                <option>Puja</option>
+                                <option>Others</option>
+                            </select>
+                        </label>
+
+
+                        <label>
+                            <span class="field-label">Sub Type</span>
+                            <input type="text" id="subType"
+                                   placeholder="e.g. Cement, Steel, Plumbing">
+                        </label>
+
+
+                        <label>
+                            <span class="field-label">Quantity</span>
+                            <input type="number" id="quantity"
+                                   min="0" step="any" placeholder="e.g. 20">
+                        </label>
+
+
+                        <label>
+                            <span class="field-label">Unit Cost (₹)</span>
+                            <input type="number" id="unitCost"
+                                   min="0" step="0.01" placeholder="e.g. 550">
+                        </label>
+
+
+                        <label class="span-2">
+                            <span class="field-label">Total Amount (₹) <b>*</b></span>
+                            <input class="amount-input" type="number"
+                                   id="amount" min="0" step="0.01"
+                                   placeholder="0.00" required>
+                        </label>
+
+
+                        <label class="span-2">
+                            <span class="field-label">Paid To</span>
+                            <input type="text" id="paidTo"
+                                   placeholder="Supplier / Contractor / Person name">
+                        </label>
+
+
+                        <label class="span-2">
+                            <span class="field-label">Remarks</span>
+                            <textarea id="remarks" rows="4"
+                                      placeholder="Add invoice number, specifications or additional notes..."></textarea>
+                        </label>
+
+                    </div>
+
+
+                    <div class="form-actions">
+
+                        <button type="reset" class="btn btn-outline">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            Clear Form
+                        </button>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            Save Expense
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </article>
+
+
+            <aside class="panel form-aside">
+
+                <div class="aside-icon">
+                    <i class="fa-solid fa-lightbulb"></i>
+                </div>
+
+                <h3>Quick entry tip</h3>
+
+                <p>
+                    Enter quantity and unit cost to calculate the total
+                    automatically. You can also type the total amount directly.
+                </p>
+
+                <div class="aside-divider"></div>
+
+                <div class="aside-stat">
+                    <span>Project floors</span>
+                    <strong>02</strong>
+                </div>
+
+                <div class="aside-stat">
+                    <span>Expense categories</span>
+                    <strong>07</strong>
+                </div>
+
+                <div class="aside-note">
+Your entries are securely stored in your BuildLedger database.
+                </div>
+
+            </aside>
+
+        </div>
+
+    </section>
+
+
+    <!-- ================= TRANSACTIONS ================= -->
+
+    <section class="page" id="page-transactions">
+
+        <div class="page-heading">
+
+            <div>
+                <p class="eyebrow">RECORDS</p>
+                <h1>All Transactions</h1>
+                <p class="subheading">
+                    Search, filter and review every expense entry.
+                </p>
+            </div>
+
+            <div class="transaction-heading-actions">
+                <button class="btn btn-outline refresh-expenses-btn" id="refreshExpensesButton" type="button" title="Refresh expenses">
+                    <i class="fa-solid fa-rotate"></i><span>Refresh</span>
+                </button>
+                <button class="btn btn-primary" data-go="add">
+                    <i class="fa-solid fa-circle-plus"></i>
+                    Add Expense
+                </button>
+            </div>
+
+        </div>
+
+
+        <article class="panel transaction-panel">
+
+            <div class="filter-row">
+
+                <input type="search" id="searchInput"
+                       placeholder="Search item, vendor or remarks...">
+
+                <select id="filterFloor">
+                    <option value="all">All Floors</option>
+                    <option>Top Floor</option>
+                </select>
+
+                <select id="filterType">
+                    <option value="all">All Types</option>
+                    <option>Material</option>
+                    <option>Building</option>
+                    <option>Labor Cost</option>
+                    <option>Electrical Labour</option>
+                    <option>Engineer</option>
+                    <option>Puja</option>
+                    <option>Others</option>
+                </select>
+
+                <select id="sortOrder">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="high">Amount: high to low</option>
+                    <option value="low">Amount: low to high</option>
+                </select>
+
+            </div>
+
+
+            <div class="transaction-count" id="transactionCount">
+                Showing recent entries
+            </div>
+
+
+            <div class="table-scroll">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Item Name</th>
+                            <th>Floor</th>
+                            <th>Type</th>
+                            <th>Sub Type</th>
+                            <th>Paid To</th>
+                            <th class="align-right">Amount</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="transactionsTable"></tbody>
+
+                </table>
+
+            </div>
+
+            <div class="mobile-transaction-list" id="mobileTransactionList"></div>
+
+            <div class="empty-state" id="emptyState" hidden>
+                No expenses match your search.
+            </div>
+
+        </article>
+
+    </section>
+
+
+    <footer class="footer">
+        BuildLedger <span>·</span> Home Construction Expense Tracker
+        <span class="footer-right">Frontend preview · v1.0</span>
+    </footer>
+
+</main>
+</div>
+
+
+<!-- MOBILE BOTTOM NAVIGATION -->
+
+<nav class="mobile-bottom-nav">
+
+    <button class="mobile-nav-link active" data-page="dashboard">
+        <span><i class="fa-solid fa-chart-pie"></i></span>
+        Dashboard
+    </button>
+
+    <button class="mobile-nav-link" data-page="add">
+        <span><i class="fa-solid fa-circle-plus"></i></span>
+        Add Expense
+    </button>
+
+    <button class="mobile-nav-link" data-page="transactions">
+        <span><i class="fa-solid fa-table-list"></i></span>
+        Transactions
+    </button>
+
+</nav>
+
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="app.js"></script>
+<script src="auth.js"></script>
+
+</body>
+</html>

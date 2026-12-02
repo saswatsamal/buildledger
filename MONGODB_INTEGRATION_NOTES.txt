@@ -1,0 +1,25 @@
+BuildLedger MongoDB integration
+
+1. Keep your existing .env file locally (do not upload it to GitHub):
+   MONGODB_URI=your MongoDB Atlas connection string
+   MONGODB_DB=buildledger
+   JWT_SECRET=your long random secret
+
+2. From this project folder run:
+   npm install
+   npm run dev
+
+3. Open the Netlify Dev URL (normally http://localhost:8888).
+
+4. Sign in with your existing BuildLedger user. The app now loads expenses from
+   the MongoDB `expenses` collection and saves new expenses there.
+
+5. Existing imported documents with fields date, item, floor, type, quantity,
+   unitCost, amount, paidTo and remarks are supported. MongoDB Date values are
+   converted for the browser.
+
+Security:
+- GET/POST expenses endpoints require the existing HttpOnly JWT login cookie.
+- Keep .env and Atlas credentials private.
+- Deploy with MONGODB_URI, MONGODB_DB and JWT_SECRET configured as Netlify
+  environment variables. Do not commit .env.
