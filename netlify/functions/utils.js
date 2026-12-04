@@ -6,8 +6,8 @@ const { MongoClient } = require("mongodb");
 let cachedClient = null;
 
 async function getDatabase() {
-    if (!process.env.MONGODB_URI || !process.env.MONGODB_DB) {
-        throw new Error("MongoDB environment variables missing.");
+    if (!process.env.MONGODB_URI) {
+        throw new Error("MONGODB_URI environment variable missing.");
     }
 
     if (!cachedClient) {
@@ -20,7 +20,7 @@ async function getDatabase() {
         cachedClient = client;
     }
 
-    return cachedClient.db(process.env.MONGODB_DB);
+    return cachedClient.db(process.env.MONGODB_DB || "buildledger");
 }
 
 function response(statusCode, data, headers = {}) {

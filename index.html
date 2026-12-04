@@ -207,7 +207,8 @@
         </button>
 
         <div class="breadcrumb">
-            Workspace <span>/</span>
+            <span class="breadcrumb-workspace">Workspace</span>
+            <span class="breadcrumb-divider">/</span>
             <strong id="crumb">Dashboard</strong>
         </div>
 
@@ -276,10 +277,16 @@
                     <i class="fa-solid fa-indian-rupee-sign"></i>
                 </div>
 
-                <div>
+                <div class="summary-total-content">
                     <span>Total Expenditure</span>
                     <strong id="totalSpend">₹55,45,186</strong>
-                    <small>Across both floors</small>
+                    <small>Across the selected project view</small>
+                </div>
+
+                <div class="mobile-summary-stats" aria-label="Spending summary">
+                    <div><span>Top Floor</span><strong id="mobileTopSpend">₹0</strong></div>
+                    <div><span>Other Floors</span><strong id="mobileOtherSpend">₹0</strong></div>
+                    <div><span>Average</span><strong id="mobileAvgSpend">₹0</strong></div>
                 </div>
 
                 <div class="card-glow"></div>
@@ -312,18 +319,6 @@
             </article>
 
 
-            <article class="summary-card">
-                <div class="summary-icon purple">
-                    <i class="fa-solid fa-receipt"></i>
-                </div>
-
-                <div>
-                    <span>Total Entries</span>
-                    <strong id="entryCount">1,459</strong>
-                    <small>Expense records</small>
-                </div>
-            </article>
-
         </div>
 
 
@@ -345,6 +340,7 @@
                 <div class="chart-wrap">
                     <canvas id="monthlyChart"></canvas>
                 </div>
+                <div class="mobile-chart-footnote"><span class="chart-key"></span> Monthly spend</div>
 
             </article>
 
@@ -353,8 +349,8 @@
 
                 <div class="panel-heading">
                     <div>
-                        <h2>Expense by Type</h2>
-                        <p>Distribution across categories</p>
+                        <h2>Categories</h2>
+                        <p>Spending breakdown by type</p>
                     </div>
 
                     <button class="text-button" data-go="transactions">
@@ -471,7 +467,9 @@
 
             </div>
 
-            <div class="table-scroll">
+            <div class="mobile-recent-list" id="mobileRecentList"></div>
+
+            <div class="table-scroll dashboard-recent-table">
 
                 <table>
 
@@ -614,8 +612,9 @@
 
                         <label class="span-2">
                             <span class="field-label">Paid To</span>
-                            <input type="text" id="paidTo"
-                                   placeholder="Supplier / Contractor / Person name">
+                            <input type="text" id="paidTo" list="paidToSuggestions"
+                                   placeholder="Start typing a supplier or person name" autocomplete="off">
+                            <datalist id="paidToSuggestions"></datalist>
                         </label>
 
 
@@ -627,6 +626,20 @@
 
                     </div>
 
+
+                    <section class="expense-attachments" aria-labelledby="attachmentsTitle">
+                        <div class="attachments-heading">
+                            <div><h3 id="attachmentsTitle">Bills &amp; Receipts</h3><p>Attach multiple JPG, PNG or PDF files (up to 10 MB each).</p></div>
+                            <span class="attachments-count" id="attachmentCount">0 files</span>
+                        </div>
+                        <label class="attachment-upload" for="expenseFiles">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <strong>Upload bills or receipts</strong>
+                            <span>Choose from gallery or take a photo on mobile</span>
+                        </label>
+                        <input id="expenseFiles" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden>
+                        <div class="attachment-list" id="attachmentList"></div>
+                    </section>
 
                     <div class="form-actions">
 
@@ -773,6 +786,14 @@ Your entries are securely stored in your BuildLedger database.
 
             <div class="mobile-transaction-list" id="mobileTransactionList"></div>
 
+            <div class="pagination-controls" id="transactionPagination">
+                <span id="paginationInfo">Showing 1–10 of 0</span>
+                <div class="pagination-buttons">
+                    <button type="button" id="previousPage" class="btn btn-outline" disabled><i class="fa-solid fa-chevron-left"></i> Previous</button>
+                    <button type="button" id="nextPage" class="btn btn-outline" disabled>Next <i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+            </div>
+
             <div class="empty-state" id="emptyState" hidden>
                 No expenses match your search.
             </div>
@@ -814,6 +835,29 @@ Your entries are securely stored in your BuildLedger database.
 
 
 <div class="toast" id="toast"></div>
+
+<div class="expense-details-backdrop" id="expenseDetailsModal" role="dialog" aria-modal="true" aria-labelledby="expenseDetailsTitle" hidden>
+    <div class="expense-details-modal">
+        <header class="expense-details-header"><div><p class="eyebrow">TRANSACTION DETAILS</p><h2 id="expenseDetailsTitle">Expense details</h2></div><button type="button" class="expense-details-close" id="expenseDetailsClose" aria-label="Close details"><i class="fa-solid fa-xmark"></i></button></header>
+        <div id="expenseDetailsContent" class="expense-details-content"></div>
+    </div>
+</div>
+
+<div class="bill-preview-backdrop" id="billPreviewModal" role="dialog" aria-modal="true" aria-labelledby="billPreviewTitle" hidden>
+    <div class="bill-preview-modal">
+        <header class="bill-preview-header"><h2 id="billPreviewTitle">Bill preview</h2><button type="button" class="expense-details-close" id="billPreviewClose" aria-label="Close preview"><i class="fa-solid fa-xmark"></i></button></header>
+        <div class="bill-preview-body" id="billPreviewBody"></div>
+    </div>
+</div>
+
+<div class="notice-modal-backdrop" id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="noticeModalTitle" aria-describedby="noticeModalMessage" hidden>
+    <div class="notice-modal-card">
+        <div class="notice-modal-icon"><i class="fa-solid fa-check"></i></div>
+        <h2 id="noticeModalTitle">Bills uploaded successfully</h2>
+        <p id="noticeModalMessage">Your bills are now uploaded to Cloudinary. Click Save Expense to attach them to this expense record.</p>
+        <button type="button" class="notice-modal-button" id="noticeModalClose">Got it</button>
+    </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="app.js"></script>

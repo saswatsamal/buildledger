@@ -6,9 +6,20 @@ let monthlyChart = null;
 let typeChart = null;
 let loadingExpenses = false;
 let editingExpenseId = null;
+let expenseAttachments = [];
+let removedExpenseAttachments = [];
+let transactionPage = 1;
+const TRANSACTIONS_PER_PAGE = 10;
 
 const money = value =>
     "₹" + Math.round(Number(value) || 0).toLocaleString("en-IN");
+
+const compactMoney = value => {
+    const amount = Number(value) || 0;
+    if (amount >= 100000) return `₹${(amount / 100000).toFixed(1).replace(/\.0$/, "")}L`;
+    if (amount >= 1000) return `₹${(amount / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+    return money(amount);
+};
 
 const safe = value =>
     String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -38,6 +49,38 @@ function toast(message) {
     clearTimeout(window.buildLedgerToastTimer);
     window.buildLedgerToastTimer = setTimeout(() => node.classList.remove("show"), 2800);
 }
+
+function emailNotificationText(status) {
+    if (status === "sent") return " Admin email sent.";
+    if (status === "failed") return " Expense saved, but admin email could not be sent.";
+    if (status === "skipped") return " Admin email skipped (check Resend setup and admin users).";
+    return "";
+}
+
+function showNoticeModal(title, message) {
+    const modal = $("noticeModal");
+    if (!modal) return toast(message);
+    $("noticeModalTitle").textContent = title;
+    $("noticeModalMessage").textContent = message;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    $("noticeModalClose")?.focus();
+}
+
+function closeNoticeModal() {
+    const modal = $("noticeModal");
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.classList.remove("modal-open");
+}
+
+$("noticeModalClose")?.addEventListener("click", closeNoticeModal);
+$("noticeModal")?.addEventListener("click", event => {
+    if (event.target.id === "noticeModal") closeNoticeModal();
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && $("noticeModal") && !$("noticeModal").hidden) closeNoticeModal();
+});
 
 async function apiRequest(url, options = {}) {
     const response = await fetch(url, {
@@ -74,6 +117,7 @@ async function loadExpenses() {
             quantity: Number(expense.quantity) || 0,
             amount: Number(expense.amount) || 0
         }));
+        updatePaidToSuggestions();
         renderDashboard();
         renderTransactions();
         const status = document.querySelector(".topbar-right span:nth-child(2)");
@@ -148,6 +192,7 @@ function row(expense, full = false) {
         <td>${safe(expense.paidTo || "—")}</td>
         <td class="align-right amount-cell">${money(expense.amount)}</td>
         ${full ? `<td class="expense-actions">
+            <button class="show-more-btn" data-action="view" data-id="${safe(expense.id)}" type="button"><i class="fa-regular fa-eye"></i> Show more</button>
             <button class="icon-action edit-action" data-action="edit" data-id="${safe(expense.id)}" aria-label="Edit expense" title="Edit"><i class="fa-solid fa-pen"></i></button>
             <button class="icon-action delete-action" data-action="delete" data-id="${safe(expense.id)}" aria-label="Delete expense" title="Delete"><i class="fa-solid fa-trash"></i></button>
         </td>` : ""}
@@ -176,8 +221,7 @@ function renderDashboard() {
     $("totalSpend").textContent = money(selectedTotal);
     $("groundSpend").textContent = money($("dashboardFloor").value === "all" || $("dashboardFloor").value === "Top Floor" ? topFloorTotal : 0);
     $("firstSpend").textContent = money($("dashboardFloor").value === "all" ? otherFloorsTotal : 0);
-    $("entryCount").textContent = list.length.toLocaleString("en-IN");
-    $("averageSpend").textContent = money(list.length ? selectedTotal / list.length : 0);
+    if ($("averageSpend")) $("averageSpend").textContent = money(list.length ? selectedTotal / list.length : 0);
 
     const topVisible = $("dashboardFloor").value === "all" || $("dashboardFloor").value === "Top Floor"
         ? list.filter(expense => expense.floor === "Top Floor").reduce((sum, expense) => sum + expense.amount, 0)
@@ -195,10 +239,29 @@ function renderDashboard() {
     $("firstBar").style.width = otherPercent + "%";
     $("groundBarValue").textContent = money(topVisible);
     $("firstBarValue").textContent = money(otherVisible);
+    if ($("mobileTopSpend")) $("mobileTopSpend").textContent = compactMoney(topVisible);
+    if ($("mobileOtherSpend")) $("mobileOtherSpend").textContent = compactMoney(otherVisible);
+    if ($("mobileAvgSpend")) $("mobileAvgSpend").textContent = compactMoney(list.length ? selectedTotal / list.length : 0);
 
     const recent = [...list].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     $("recentTable").innerHTML = recent.map(expense => row(expense)).join("") ||
         '<tr><td colspan="6">No expenses found.</td></tr>';
+    const mobileRecentList = $("mobileRecentList");
+    if (mobileRecentList) {
+        mobileRecentList.innerHTML = recent.map(expense => `
+            <button type="button" class="mobile-recent-card" data-action="view" data-id="${safe(expense.id)}">
+                <span class="mobile-recent-icon"><i class="fa-solid fa-receipt"></i></span>
+                <span class="mobile-recent-copy">
+                    <strong>${safe(expense.item || "Untitled expense")}</strong>
+                    <small>${dateText(expense.date)} · ${safe(expense.floor || "No floor")}</small>
+                </span>
+                <span class="mobile-recent-value">
+                    <strong>${money(expense.amount)}</strong>
+                    <small>${safe(expense.type || "Other")}</small>
+                </span>
+            </button>
+        `).join("") || '<p class="mobile-recent-empty">No expenses recorded for this selection.</p>';
+    }
 
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const monthValues = Array(12).fill(0);
@@ -207,31 +270,53 @@ function renderDashboard() {
         if (!Number.isNaN(date.getTime())) monthValues[date.getMonth()] += expense.amount;
     });
 
+    const isMobileDashboard = window.matchMedia("(max-width: 760px)").matches;
     if (monthlyChart) monthlyChart.destroy();
     monthlyChart = new Chart($("monthlyChart"), {
-        type: "bar",
+        type: isMobileDashboard ? "line" : "bar",
         data: {
             labels: months,
             datasets: [{
                 data: monthValues,
-                backgroundColor: "#45b49e",
-                hoverBackgroundColor: "#087c6d",
-                borderRadius: 5,
-                maxBarThickness: 22
+                ...(isMobileDashboard ? {
+                    borderColor: "#087c6d",
+                    backgroundColor: "rgba(8,124,109,.12)",
+                    fill: true,
+                    tension: .38,
+                    borderWidth: 2.5,
+                    pointRadius: 2.5,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: "#087c6d",
+                    pointBorderColor: "#ffffff",
+                    pointBorderWidth: 1.5
+                } : {
+                    backgroundColor: "#45b49e",
+                    hoverBackgroundColor: "#087c6d",
+                    borderRadius: 5,
+                    maxBarThickness: 22
+                })
             }]
         },
         options: {
+            responsive: true,
             maintainAspectRatio: false,
+            interaction: { intersect: false, mode: "index" },
             plugins: {
                 legend: { display: false },
                 tooltip: { callbacks: { label: context => money(context.raw) } }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { color: "#849398", font: { size: 10 } } },
+                x: {
+                    grid: { display: false },
+                    border: { display: false },
+                    ticks: { color: "#849398", font: { size: isMobileDashboard ? 9 : 10 }, maxRotation: 0 }
+                },
                 y: {
                     beginAtZero: true,
-                    grid: { color: "#edf1f1" },
+                    grid: { color: isMobileDashboard ? "rgba(232,240,237,.75)" : "#edf1f1" },
+                    border: { display: false },
                     ticks: {
+                        display: !isMobileDashboard,
                         color: "#849398",
                         font: { size: 10 },
                         callback: value => value >= 100000 ? (value / 100000).toFixed(0) + "L" : value
@@ -267,10 +352,12 @@ function renderDashboard() {
     const centerCaption = document.querySelector(".donut-center small");
     if (centerCaption) centerCaption.textContent = "Total spent";
 
+    const maxTypeValue = Math.max(...typeValues, 1);
     $("typeLegend").innerHTML = categories.map((type, index) => `
         <div class="legend-item">
             <span class="legend-name"><i class="legend-dot" style="background:${colors[index]}"></i>${type}</span>
             <strong>${money(typeValues[index])}</strong>
+            <span class="category-progress-track"><span style="width:${Math.max(0, typeValues[index] / maxTypeValue * 100)}%;background:${colors[index]}"></span></span>
         </div>
     `).join("");
 }
@@ -296,10 +383,16 @@ function renderTransactions() {
         return b.date.localeCompare(a.date);
     });
 
-    $("transactionsTable").innerHTML = list.map(expense => row(expense, true)).join("");
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / TRANSACTIONS_PER_PAGE));
+    transactionPage = Math.min(Math.max(1, transactionPage), totalPages);
+    const startIndex = (transactionPage - 1) * TRANSACTIONS_PER_PAGE;
+    const pageItems = list.slice(startIndex, startIndex + TRANSACTIONS_PER_PAGE);
+
+    $("transactionsTable").innerHTML = pageItems.map(expense => row(expense, true)).join("");
     const mobileList = $("mobileTransactionList");
     if (mobileList) {
-        mobileList.innerHTML = list.map(expense => `
+        mobileList.innerHTML = pageItems.map(expense => `
             <article class="mobile-expense-card">
                 <div class="mobile-expense-top">
                     <div class="mobile-expense-main">
@@ -315,22 +408,51 @@ function renderTransactions() {
                 </div>
                 ${expense.remarks ? `<p class="mobile-expense-remarks">${safe(expense.remarks)}</p>` : ""}
                 <div class="mobile-expense-actions">
+                    <button class="mobile-view-btn" data-action="view" data-id="${safe(expense.id)}"><i class="fa-regular fa-eye"></i> View details</button>
                     <button class="mobile-edit-btn" data-action="edit" data-id="${safe(expense.id)}"><i class="fa-solid fa-pen"></i> Edit</button>
                     <button class="mobile-delete-btn" data-action="delete" data-id="${safe(expense.id)}"><i class="fa-solid fa-trash"></i> Delete</button>
                 </div>
             </article>
         `).join("");
     }
-    $("emptyState").hidden = list.length > 0;
+    $("emptyState").hidden = total > 0;
     $("transactionCount").textContent =
-        `Showing ${list.length} ${list.length === 1 ? "entry" : "entries"} · ${money(list.reduce((sum, expense) => sum + expense.amount, 0))} visible`;
+        `Showing ${total} ${total === 1 ? "entry" : "entries"} · ${money(list.reduce((sum, expense) => sum + expense.amount, 0))} visible`;
+
+    const pagination = $("transactionPagination");
+    if (pagination) {
+        const from = total ? startIndex + 1 : 0;
+        const to = Math.min(startIndex + TRANSACTIONS_PER_PAGE, total);
+        $("paginationInfo").textContent = `Showing ${from}–${to} of ${total}`;
+        $("previousPage").disabled = transactionPage <= 1;
+        $("nextPage").disabled = transactionPage >= totalPages;
+        pagination.hidden = total <= TRANSACTIONS_PER_PAGE;
+    }
+}
+
+function updatePaidToSuggestions() {
+    const datalist = $("paidToSuggestions");
+    if (!datalist) return;
+    const names = [...new Set(expenses.map(expense => String(expense.paidTo || "").trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b));
+    datalist.innerHTML = names.map(name => `<option value="${safe(name)}"></option>`).join("");
 }
 
 ["searchInput", "filterFloor", "filterType", "sortOrder"].forEach(id =>
-    $(id).addEventListener(id === "searchInput" ? "input" : "change", renderTransactions)
+    $(id).addEventListener(id === "searchInput" ? "input" : "change", () => { transactionPage = 1; renderTransactions(); })
 );
+$("previousPage")?.addEventListener("click", () => { if (transactionPage > 1) { transactionPage--; renderTransactions(); } });
+$("nextPage")?.addEventListener("click", () => { transactionPage++; renderTransactions(); });
 $("dashboardPeriod").addEventListener("change", renderDashboard);
 $("dashboardFloor").addEventListener("change", renderDashboard);
+let lastDashboardBreakpoint = window.matchMedia("(max-width: 760px)").matches;
+window.addEventListener("resize", () => {
+    const currentBreakpoint = window.matchMedia("(max-width: 760px)").matches;
+    if (currentBreakpoint !== lastDashboardBreakpoint) {
+        lastDashboardBreakpoint = currentBreakpoint;
+        if ($("page-dashboard").classList.contains("active") && expenses.length) renderDashboard();
+    }
+});
 
 $("quantity").addEventListener("input", calcAmount);
 $("unitCost").addEventListener("input", calcAmount);
@@ -345,6 +467,9 @@ function calcAmount() {
 
 $("expenseForm").addEventListener("reset", () => {
     editingExpenseId = null;
+    expenseAttachments = [];
+    removedExpenseAttachments = [];
+    renderExpenseAttachments();
     setExpenseFormMode(false);
     setTimeout(() => {
         $("date").value = new Date().toISOString().slice(0, 10);
@@ -383,6 +508,9 @@ function editExpense(id) {
     $("amount").value = expense.amount ?? "";
     $("paidTo").value = expense.paidTo || "";
     $("remarks").value = expense.remarks || "";
+    expenseAttachments = Array.isArray(expense.attachments) ? [...expense.attachments] : [];
+    removedExpenseAttachments = [];
+    renderExpenseAttachments();
     setExpenseFormMode(true);
     go("add");
 }
@@ -397,22 +525,94 @@ async function deleteExpense(id) {
     if (!confirmed) return;
 
     try {
-        await apiRequest(`/.netlify/functions/expenses?id=${encodeURIComponent(id)}`, {
+        const result = await apiRequest(`/.netlify/functions/expenses?id=${encodeURIComponent(id)}`, {
             method: "DELETE"
         });
         expenses = expenses.filter(item => String(item.id) !== String(id));
         renderDashboard();
         renderTransactions();
-        toast("Expense deleted successfully.");
+        toast("Expense deleted successfully." + emailNotificationText(result.emailNotification));
     } catch (error) {
         toast(error.message || "Could not delete expense.");
     }
 }
 
+function openBillPreview(file) {
+    if (!file?.url) return;
+    const isPdf = (file.format || "").toLowerCase() === "pdf" || file.resourceType === "raw" || (file.fileName || "").toLowerCase().endsWith(".pdf");
+    const modal = $("billPreviewModal");
+    const body = $("billPreviewBody");
+    $("billPreviewTitle").textContent = file.fileName || "Bill preview";
+    body.innerHTML = isPdf
+        ? `<iframe class="bill-preview-pdf" src="${safe(file.url)}#toolbar=1&navpanes=0" title="${safe(file.fileName || "PDF bill")}"></iframe>`
+        : `<img class="bill-preview-image" src="${safe(file.url)}" alt="${safe(file.fileName || "Bill")}">`;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    $("billPreviewClose").focus();
+}
+function closeBillPreview() {
+    const modal = $("billPreviewModal");
+    if (!modal) return;
+    modal.hidden = true;
+    $("billPreviewBody").innerHTML = "";
+    if ($("expenseDetailsModal")?.hidden !== false && $("noticeModal")?.hidden !== false) document.body.classList.remove("modal-open");
+}
+
+function closeExpenseDetailsModal() {
+    const modal = $("expenseDetailsModal");
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.classList.remove("modal-open");
+}
+
+function showExpenseDetails(id) {
+    const expense = expenses.find(item => String(item.id) === String(id));
+    if (!expense) return;
+    const fields = [
+        ["Date", dateText(expense.date)], ["Item name", expense.item || "—"],
+        ["Floor", expense.floor || "—"], ["Type", expense.type || "—"],
+        ["Sub type", expense.subType || "—"], ["Quantity", expense.quantity ?? "—"],
+        ["Unit cost", expense.unitCost != null ? money(expense.unitCost) : "—"],
+        ["Paid to", expense.paidTo || "—"], ["Total amount", money(expense.amount)]
+    ];
+    const details = $("expenseDetailsContent");
+    details.innerHTML = `<div class="expense-detail-grid">${fields.map(([label, value]) => `<div class="expense-detail-field"><span>${safe(label)}</span><strong>${safe(value)}</strong></div>`).join("")}</div>
+        <div class="expense-detail-remarks"><span>Remarks</span><p>${safe(expense.remarks || "No remarks added.")}</p></div>
+        <section class="expense-detail-bills"><h3>Bills &amp; Receipts <span>${(expense.attachments || []).length}</span></h3>
+        ${(expense.attachments || []).length ? `<div class="expense-detail-bill-grid">${expense.attachments.map(file => {
+            const pdf = (file.format || "").toLowerCase() === "pdf" || file.resourceType === "raw";
+            return `<button class="expense-detail-bill" type="button" data-bill-preview-url="${safe(file.url)}" data-bill-preview-name="${safe(file.fileName || "Attachment")}" data-bill-preview-type="${pdf ? "pdf" : "image"}">${pdf ? `<span class="expense-detail-pdf"><i class="fa-solid fa-file-pdf"></i></span>` : `<img src="${safe(file.url)}" alt="${safe(file.fileName || "Bill")}">`}<span><strong>${safe(file.fileName || "Attachment")}</strong><small>${pdf ? "PDF document" : "Image"} · View in app</small></span></button>`;
+        }).join("")}</div>` : `<p class="no-expense-bills">No bills or receipts attached to this expense.</p>`}</section>`;
+    $("expenseDetailsTitle").textContent = expense.item || "Expense details";
+    const modal = $("expenseDetailsModal");
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    $("expenseDetailsClose").focus();
+}
+
+$("billPreviewClose")?.addEventListener("click", closeBillPreview);
+$("billPreviewModal")?.addEventListener("click", event => {
+    if (event.target.id === "billPreviewModal") closeBillPreview();
+});
+document.addEventListener("click", event => {
+    const preview = event.target.closest("[data-bill-preview-url]");
+    if (preview) openBillPreview({ url: preview.dataset.billPreviewUrl, fileName: preview.dataset.billPreviewName, format: preview.dataset.billPreviewType });
+});
+$("expenseDetailsClose")?.addEventListener("click", closeExpenseDetailsModal);
+$("expenseDetailsModal")?.addEventListener("click", event => {
+    if (event.target.id === "expenseDetailsModal") closeExpenseDetailsModal();
+});
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if ($("billPreviewModal") && !$("billPreviewModal").hidden) closeBillPreview();
+    else if ($("expenseDetailsModal") && !$("expenseDetailsModal").hidden) closeExpenseDetailsModal();
+});
+
 document.addEventListener("click", event => {
     const button = event.target.closest("[data-action][data-id]");
     if (!button) return;
     const { action, id } = button.dataset;
+    if (action === "view") showExpenseDetails(id);
     if (action === "edit") editExpense(id);
     if (action === "delete") deleteExpense(id);
 });
@@ -436,7 +636,8 @@ $("expenseForm").addEventListener("submit", async event => {
         unitCost: Number($("unitCost").value) || 0,
         amount,
         paidTo: $("paidTo").value.trim(),
-        remarks: $("remarks").value.trim()
+        remarks: $("remarks").value.trim(),
+        attachments: expenseAttachments
     };
 
     const submitButton = event.submitter;
@@ -455,17 +656,29 @@ $("expenseForm").addEventListener("submit", async event => {
             body: JSON.stringify(record)
         });
 
+        if (removedExpenseAttachments.length) {
+            for (const file of removedExpenseAttachments) {
+                try {
+                    await apiRequest("/.netlify/functions/cloudinary", {
+                        method: "DELETE", body: JSON.stringify({ publicId: file.publicId, resourceType: file.resourceType })
+                    });
+                } catch (deleteError) { console.warn("Cloudinary cleanup failed:", deleteError); }
+            }
+        }
+
         if (isEditing) {
             expenses = expenses.map(item =>
                 String(item.id) === String(editingExpenseId) ? result.expense : item
             );
-            toast("Expense updated successfully.");
+            toast("Expense updated successfully." + emailNotificationText(result.emailNotification));
         } else {
             expenses.unshift(result.expense);
-            toast("Expense saved to MongoDB.");
+            toast("Expense saved to MongoDB." + emailNotificationText(result.emailNotification));
         }
 
         editingExpenseId = null;
+        expenseAttachments = [];
+        removedExpenseAttachments = [];
         event.target.reset();
         setExpenseFormMode(false);
         renderDashboard();
@@ -483,3 +696,88 @@ $("expenseForm").addEventListener("submit", async event => {
 
 $("date").value = new Date().toISOString().slice(0, 10);
 if ($("floor")) $("floor").value = "Top Floor";
+
+
+// Cloudinary bill and receipt attachments
+function renderExpenseAttachments() {
+    const list = $("attachmentList");
+    if (!list) return;
+    $("attachmentCount").textContent = `${expenseAttachments.length} file${expenseAttachments.length === 1 ? "" : "s"}`;
+    list.innerHTML = expenseAttachments.map((file, index) => {
+        const isPdf = (file.format || "").toLowerCase() === "pdf" || (file.fileName || "").toLowerCase().endsWith(".pdf");
+        const preview = isPdf
+            ? '<span class="attachment-preview"><i class="fa-solid fa-file-pdf"></i></span>'
+            : `<img class="attachment-preview" src="${safe(file.url)}" alt="Receipt preview">`;
+        return `<div class="attachment-item">${preview}<div class="attachment-info"><strong title="${safe(file.fileName)}">${safe(file.fileName || "Attachment")}</strong><span>${isPdf ? "PDF" : "Image"} · ${formatFileSize(file.bytes)}</span></div><button type="button" class="attachment-open" data-attachment-open="${index}" title="Open"><i class="fa-solid fa-eye"></i></button><button type="button" class="attachment-remove" data-attachment-remove="${index}" title="Remove"><i class="fa-solid fa-trash"></i></button></div>`;
+    }).join("");
+}
+
+function formatFileSize(bytes) {
+    const value = Number(bytes) || 0;
+    return value < 1024 * 1024 ? `${Math.max(1, Math.round(value / 1024))} KB` : `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function uploadExpenseFile(file) {
+    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowed.includes(file.type)) throw new Error(`${file.name}: only JPG, PNG, WEBP and PDF are allowed.`);
+    if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name}: file size must be 10 MB or less.`);
+    const signed = await apiRequest("/.netlify/functions/cloudinary", { method: "POST", body: JSON.stringify({}) });
+    const form = new FormData();
+    form.append("file", file);
+    form.append("api_key", signed.apiKey);
+    form.append("timestamp", String(signed.timestamp));
+    form.append("folder", signed.folder);
+    form.append("signature", signed.signature);
+    const upload = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/auto/upload`, { method: "POST", body: form });
+    const data = await upload.json().catch(() => ({}));
+    if (!upload.ok || !data.secure_url) throw new Error(data.error?.message || `Could not upload ${file.name}.`);
+    return {
+        url: data.secure_url,
+        publicId: data.public_id,
+        format: data.format || (file.type === "application/pdf" ? "pdf" : "image"),
+        resourceType: data.resource_type || "image",
+        fileName: file.name,
+        bytes: data.bytes || file.size
+    };
+}
+
+$("expenseFiles")?.addEventListener("change", async event => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!files.length) return;
+    if (expenseAttachments.length + files.length > 10) return toast("Maximum 10 attachments per expense.");
+    const progress = document.createElement("div");
+    progress.className = "attachment-progress show";
+    progress.id = "attachmentProgress";
+    progress.textContent = `Uploading ${files.length} file(s)...`;
+    $("attachmentList").before(progress);
+    try {
+        for (const file of files) {
+            const uploaded = await uploadExpenseFile(file);
+            expenseAttachments.push(uploaded);
+            renderExpenseAttachments();
+        }
+        showNoticeModal("Bills uploaded successfully", "Your bills are now uploaded to Cloudinary. Click Save Expense to attach them to this expense record.");
+    } catch (error) {
+        toast(error.message || "File upload failed.");
+    } finally {
+        progress.remove();
+    }
+});
+
+document.addEventListener("click", event => {
+    const openButton = event.target.closest("[data-attachment-open]");
+    if (openButton) {
+        const file = expenseAttachments[Number(openButton.dataset.attachmentOpen)];
+        if (file?.url) openBillPreview(file);
+        return;
+    }
+    const removeButton = event.target.closest("[data-attachment-remove]");
+    if (removeButton) {
+        const index = Number(removeButton.dataset.attachmentRemove);
+        const [removed] = expenseAttachments.splice(index, 1);
+        if (removed?.publicId) removedExpenseAttachments.push(removed);
+        renderExpenseAttachments();
+    }
+});
+renderExpenseAttachments();

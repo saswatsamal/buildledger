@@ -1,6 +1,7 @@
 const { ObjectId } = require("mongodb");
 const { response } = require("./utils");
 const { requireUser } = require("./auth-utils");
+const { notifyAdmins } = require("./email-notifications");
 
 function serializeExpense(doc) {
     return {
@@ -16,7 +17,8 @@ function serializeExpense(doc) {
         unitCost: Number(doc.unitCost ?? doc.cost) || 0,
         amount: Number(doc.amount) || 0,
         paidTo: doc.paidTo || "",
-        remarks: doc.remarks || ""
+        remarks: doc.remarks || "",
+        attachments: Array.isArray(doc.attachments) ? doc.attachments : []
     };
 }
 
@@ -46,7 +48,15 @@ function parseExpense(body) {
         unitCost,
         amount,
         paidTo: String(body.paidTo || "").trim(),
-        remarks: String(body.remarks || "").trim()
+        remarks: String(body.remarks || "").trim(),
+        attachments: Array.isArray(body.attachments) ? body.attachments.slice(0, 10).map(file => ({
+            url: String(file.url || ""),
+            publicId: String(file.publicId || ""),
+            format: String(file.format || ""),
+            resourceType: String(file.resourceType || "image"),
+            fileName: String(file.fileName || ""),
+            bytes: Number(file.bytes) || 0
+        })).filter(file => file.url && file.publicId) : []
     };
 }
 
@@ -91,11 +101,25 @@ exports.handler = async event => {
             const _id = new ObjectId(id);
 
             if (event.httpMethod === "DELETE") {
+                const existing = await collection.findOne({ _id });
+                if (!existing) {
+                    return response(404, { success: false, message: "Expense not found." });
+                }
                 const result = await collection.deleteOne({ _id });
                 if (!result.deletedCount) {
                     return response(404, { success: false, message: "Expense not found." });
                 }
-                return response(200, { success: true, message: "Expense deleted successfully." });
+                const emailNotification = await notifyAdmins({
+                    db: auth.db,
+                    action: "deleted",
+                    expense: existing,
+                    actor: auth.user
+                });
+                return response(200, {
+                    success: true,
+                    message: "Expense deleted successfully.",
+                    emailNotification
+                });
             }
 
             const body = parseBody(event);
@@ -110,10 +134,18 @@ exports.handler = async event => {
             );
 
             if (!result) return response(404, { success: false, message: "Expense not found." });
+            const emailNotification = await notifyAdmins({
+                db: auth.db,
+                action: "updated",
+                expense: result,
+                previousExpense: null,
+                actor: auth.user
+            });
             return response(200, {
                 success: true,
                 message: "Expense updated successfully.",
-                expense: serializeExpense(result)
+                expense: serializeExpense(result),
+                emailNotification
             });
         }
 
@@ -129,10 +161,18 @@ exports.handler = async event => {
         };
 
         const result = await collection.insertOne(newRecord);
+        const savedExpense = { ...newRecord, _id: result.insertedId };
+        const emailNotification = await notifyAdmins({
+            db: auth.db,
+            action: "created",
+            expense: savedExpense,
+            actor: auth.user
+        });
         return response(201, {
             success: true,
             message: "Expense saved successfully.",
-            expense: serializeExpense({ ...newRecord, _id: result.insertedId })
+            expense: serializeExpense(savedExpense),
+            emailNotification
         });
     } catch (error) {
         console.error("Expenses API error:", error);
