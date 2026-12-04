@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 
 <body>
@@ -145,6 +146,14 @@
 <!-- ================= MAIN APPLICATION ================= -->
 
 <div class="app-shell" id="appShell" hidden>
+
+<div class="app-loading-overlay" id="appLoadingOverlay" hidden role="status" aria-live="polite">
+    <div class="app-loading-card">
+        <span class="app-loading-spinner"></span>
+        <strong>Loading BuildLedger</strong>
+        <small id="appLoadingMessage">Connecting to your project data...</small>
+    </div>
+</div>
 
 <aside class="sidebar" id="sidebar">
 
@@ -712,7 +721,10 @@ Your entries are securely stored in your BuildLedger database.
 
             <div class="transaction-heading-actions">
                 <button class="btn btn-outline refresh-expenses-btn" id="refreshExpensesButton" type="button" title="Refresh expenses">
-                    <i class="fa-solid fa-rotate"></i><span>Refresh</span>
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
+                <button class="btn btn-outline" id="exportExcelButton" type="button">
+                    <i class="fa-solid fa-file-excel"></i><span>Export Excel</span>
                 </button>
                 <button class="btn btn-primary" data-go="add">
                     <i class="fa-solid fa-circle-plus"></i>
@@ -767,6 +779,7 @@ Your entries are securely stored in your BuildLedger database.
 
                     <thead>
                         <tr>
+                            <th class="select-column"><input type="checkbox" id="selectCurrentPage" aria-label="Select current page"></th>
                             <th>Date</th>
                             <th>Item Name</th>
                             <th>Floor</th>
@@ -804,11 +817,26 @@ Your entries are securely stored in your BuildLedger database.
 
 
     <footer class="footer">
-        BuildLedger <span>·</span> Home Construction Expense Tracker
-        <span class="footer-right">Frontend preview · v1.0</span>
+        BuildLedger 2026
     </footer>
 
 </main>
+</div>
+
+<div class="export-modal" id="exportModal" hidden role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="export-modal-card">
+        <button type="button" class="modal-close" id="exportModalClose" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        <div class="export-modal-icon"><i class="fa-solid fa-file-excel"></i></div>
+        <h2 id="exportModalTitle">Export transactions</h2>
+        <p>Choose which transactions you want to include in your Excel file.</p>
+        <label class="export-option"><input type="radio" name="exportScope" value="all" checked><span><strong>All transactions</strong><small>Every expense saved in BuildLedger</small></span></label>
+        <label class="export-option"><input type="radio" name="exportScope" value="filtered"><span><strong>Filtered &amp; sorted</strong><small>Uses your current search, floor, type and sort settings</small></span></label>
+        <label class="export-option"><input type="radio" name="exportScope" value="selected"><span><strong>Selected transactions</strong><small id="exportSelectedCount">0 transactions selected across pages</small></span></label>
+        <div class="export-modal-actions">
+            <button type="button" class="btn btn-outline" id="exportCancelButton">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirmExportButton"><i class="fa-solid fa-download"></i> Export .xlsx</button>
+        </div>
+    </div>
 </div>
 
 
@@ -854,12 +882,13 @@ Your entries are securely stored in your BuildLedger database.
     <div class="notice-modal-card">
         <div class="notice-modal-icon"><i class="fa-solid fa-check"></i></div>
         <h2 id="noticeModalTitle">Bills uploaded successfully</h2>
-        <p id="noticeModalMessage">Your bills are now uploaded to Cloudinary. Click Save Expense to attach them to this expense record.</p>
+        <p id="noticeModalMessage">Your bills are ready. Click Save Expense to attach them to this expense record.</p>
         <button type="button" class="notice-modal-button" id="noticeModalClose">Got it</button>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 <script src="auth.js"></script>
 

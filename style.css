@@ -1909,7 +1909,7 @@ tbody tr:last-child td {
 .profile-logout { width:100%; display:flex; align-items:center; gap:9px; padding:11px 10px; border:0; background:transparent; color:#c74747; font:700 12px 'DM Sans'; text-align:left; border-radius:9px; cursor:pointer; }
 .profile-logout:hover { background:#fff1f1; }
 .transaction-heading-actions { display:flex; align-items:center; gap:9px; }
-.refresh-expenses-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+.refresh-expenses-btn { display:inline-flex; align-items:center; justify-content:center; width:44px; min-width:44px; padding-inline:0; }
 .refresh-expenses-btn.is-loading i { animation:buildledger-spin .8s linear infinite; }
 @keyframes buildledger-spin { to { transform:rotate(360deg); } }
 
@@ -2484,3 +2484,97 @@ body.modal-open { overflow: hidden; }
     .page#page-dashboard .mobile-summary-stats span { font-size: 8px; }
     .page#page-dashboard .mobile-summary-stats strong { font-size: 11px; }
 }
+
+/* Application loading overlay */
+.app-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(244, 248, 247, .88);
+    backdrop-filter: blur(7px);
+}
+.app-loading-overlay[hidden] { display: none !important; }
+.app-loading-card {
+    width: min(340px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    padding: 30px 26px;
+    border: 1px solid #dce9e5;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 18px 55px rgba(5, 65, 57, .13);
+    text-align: center;
+}
+.app-loading-card strong { color: #123c38; font-size: 17px; }
+.app-loading-card small { color: #718580; font-size: 13px; }
+.app-loading-spinner {
+    width: 42px;
+    height: 42px;
+    border: 4px solid #dceee9;
+    border-top-color: #087c6d;
+    border-radius: 50%;
+    animation: buildledger-spin .8s linear infinite;
+}
+@keyframes buildledger-spin { to { transform: rotate(360deg); } }
+
+/* Excel export modal and selection controls */
+.select-column { width: 42px; text-align: center !important; }
+.select-column input, .mobile-expense-select input { width: 16px; height: 16px; accent-color: #087c6d; cursor: pointer; }
+.mobile-expense-select { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 10px; color: #718580; font-size: 12px; }
+.export-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10010;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    background: rgba(7, 29, 27, .55);
+    backdrop-filter: blur(5px);
+}
+.export-modal[hidden] { display: none !important; }
+.export-modal-card {
+    position: relative;
+    width: min(470px, 100%);
+    padding: 30px;
+    border: 1px solid #e0ebe7;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: 0 24px 70px rgba(0,0,0,.2);
+}
+.export-modal-card h2 { margin: 14px 0 6px; color: #153d39; font-size: 22px; }
+.export-modal-card > p { margin: 0 0 20px; color: #718580; font-size: 14px; line-height: 1.5; }
+.export-modal-icon { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; background: #e7f5ef; color: #087c6d; font-size: 21px; }
+.export-modal-card .modal-close { position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; border: 0; border-radius: 10px; background: #f1f6f4; color: #54716b; cursor: pointer; }
+.export-option { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; margin: 9px 0; border: 1px solid #e1ebe7; border-radius: 13px; cursor: pointer; }
+.export-option:has(input:checked) { border-color: #15917f; background: #f0faf6; }
+.export-option input { margin-top: 3px; accent-color: #087c6d; }
+.export-option span { display: flex; flex-direction: column; gap: 3px; }
+.export-option strong { color: #214640; font-size: 14px; }
+.export-option small { color: #7b908b; font-size: 12px; line-height: 1.4; }
+.export-option input:disabled + span { opacity: .45; }
+.export-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+@media (max-width: 760px) {
+    .app-loading-card { padding: 26px 20px; }
+    .export-modal-card { padding: 25px 20px 20px; }
+    .transaction-heading-actions #exportExcelButton span { display: inline; }
+    .transaction-heading-actions #exportExcelButton { min-width: auto; padding-inline: 12px; }
+    .select-column { width: 34px; }
+}
+
+
+/* Transaction metadata and attachment indicators */
+.transaction-attachment-indicator { display:inline-flex; align-items:center; gap:4px; margin-left:7px; padding:3px 7px; border-radius:7px; color:#087c6d; background:#e8f6f1; font-size:11px; font-weight:700; vertical-align:middle; }
+.transaction-attachment-indicator i { font-size:11px; }
+.subtype-meta, .paid-to-meta { display:inline-flex; align-items:center; gap:7px; }
+.subtype-meta i { color:#168b79; font-size:12px; }
+.paid-to-meta i { color:#168b79; font-size:13px; }
+.mobile-expense-meta .subtype-meta { color:#667a76; font-size:12px; }
+.mobile-expense-main .transaction-attachment-indicator { margin-left:5px; }
+.footer { font-size:11px; color:#91a09d; text-align:center; padding:8px 2px; }
+.footer span { display:none; }
+.footer-right { display:none; }

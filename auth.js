@@ -52,7 +52,7 @@
     loginEmail.addEventListener("input", clearError);
     loginPassword.addEventListener("input", clearError);
 
-    // Actual MongoDB-backed login
+    // Live database-backed login
     loginForm.addEventListener("submit", async event => {
         event.preventDefault();
         clearError();

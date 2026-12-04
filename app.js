@@ -1,4 +1,4 @@
-/* BuildLedger - MongoDB-backed expense dashboard */
+/* BuildLedger expense dashboard */
 
 const $ = id => document.getElementById(id);
 let expenses = [];
@@ -9,6 +9,7 @@ let editingExpenseId = null;
 let expenseAttachments = [];
 let removedExpenseAttachments = [];
 let transactionPage = 1;
+const selectedExpenseIds = new Set();
 const TRANSACTIONS_PER_PAGE = 10;
 
 const money = value =>
@@ -53,7 +54,7 @@ function toast(message) {
 function emailNotificationText(status) {
     if (status === "sent") return " Admin email sent.";
     if (status === "failed") return " Expense saved, but admin email could not be sent.";
-    if (status === "skipped") return " Admin email skipped (check Resend setup and admin users).";
+    if (status === "skipped") return " Admin notification could not be sent. Please check the notification settings.";
     return "";
 }
 
@@ -105,9 +106,18 @@ async function apiRequest(url, options = {}) {
     return data;
 }
 
+function setAppLoading(loading, message = "Connecting to your project data...") {
+    const overlay = $("appLoadingOverlay");
+    if (!overlay) return;
+    $("appLoadingMessage").textContent = message;
+    overlay.hidden = !loading;
+    document.body.classList.toggle("app-is-loading", loading);
+}
+
 async function loadExpenses() {
     if (loadingExpenses) return;
     loadingExpenses = true;
+    setAppLoading(true, "Loading expenses and dashboard insights...");
     try {
         const data = await apiRequest("/.netlify/functions/expenses");
         expenses = (data.expenses || []).map(expense => ({
@@ -129,6 +139,7 @@ async function loadExpenses() {
         toast(error.message || "Could not load expenses.");
     } finally {
         loadingExpenses = false;
+        setAppLoading(false);
     }
 }
 window.loadExpenses = loadExpenses;
@@ -182,14 +193,27 @@ function chips(expense) {
 function typeChip(expense) {
     return `<span class="type-chip ${typeClass(expense.type)}">${safe(expense.type || "Others")}</span>`;
 }
+function subTypeLabel(expense) {
+    return expense.subType
+        ? `<span class="subtype-meta"><i class="fa-solid fa-tag" aria-hidden="true"></i>${safe(expense.subType)}</span>`
+        : "";
+}
+function attachmentIndicator(expense) {
+    const count = Array.isArray(expense.attachments) ? expense.attachments.length : 0;
+    return count
+        ? `<span class="transaction-attachment-indicator" title="${count} bill${count === 1 ? "" : "s"} attached" aria-label="${count} bill${count === 1 ? "" : "s"} attached"><i class="fa-solid fa-paperclip" aria-hidden="true"></i><span>${count}</span></span>`
+        : "";
+}
 function row(expense, full = false) {
+    const checked = selectedExpenseIds.has(String(expense.id)) ? "checked" : "";
     return `<tr>
+        ${full ? `<td class="select-column"><input type="checkbox" class="expense-select" data-select-expense="${safe(expense.id)}" aria-label="Select ${safe(expense.item || "expense")}" ${checked}></td>` : ""}
         <td>${dateText(expense.date)}</td>
-        <td><strong>${safe(expense.item || "—")}</strong></td>
+        <td><strong>${safe(expense.item || "—")}</strong> ${attachmentIndicator(expense)}</td>
         <td>${chips(expense)}</td>
         <td>${typeChip(expense)}</td>
-        ${full ? `<td>${safe(expense.subType || "—")}</td>` : ""}
-        <td>${safe(expense.paidTo || "—")}</td>
+        ${full ? `<td>${subTypeLabel(expense) || "—"}</td>` : ""}
+        <td>${expense.paidTo ? `<span class="paid-to-meta"><i class="fa-solid fa-store" aria-hidden="true"></i>${safe(expense.paidTo)}</span>` : "—"}</td>
         <td class="align-right amount-cell">${money(expense.amount)}</td>
         ${full ? `<td class="expense-actions">
             <button class="show-more-btn" data-action="view" data-id="${safe(expense.id)}" type="button"><i class="fa-regular fa-eye"></i> Show more</button>
@@ -252,7 +276,7 @@ function renderDashboard() {
             <button type="button" class="mobile-recent-card" data-action="view" data-id="${safe(expense.id)}">
                 <span class="mobile-recent-icon"><i class="fa-solid fa-receipt"></i></span>
                 <span class="mobile-recent-copy">
-                    <strong>${safe(expense.item || "Untitled expense")}</strong>
+                    <strong>${safe(expense.item || "Untitled expense")} ${attachmentIndicator(expense)}</strong>
                     <small>${dateText(expense.date)} · ${safe(expense.floor || "No floor")}</small>
                 </span>
                 <span class="mobile-recent-value">
@@ -362,7 +386,7 @@ function renderDashboard() {
     `).join("");
 }
 
-function renderTransactions() {
+function getFilteredSortedExpenses() {
     let list = [...expenses];
     const query = $("searchInput").value.trim().toLowerCase();
     const floor = $("filterFloor").value;
@@ -382,6 +406,23 @@ function renderTransactions() {
         if (sort === "low") return a.amount - b.amount;
         return b.date.localeCompare(a.date);
     });
+    return list;
+}
+
+function getAllSortedExpenses() {
+    const list = [...expenses];
+    const sort = $("sortOrder").value;
+    list.sort((a, b) => {
+        if (sort === "oldest") return a.date.localeCompare(b.date);
+        if (sort === "high") return b.amount - a.amount;
+        if (sort === "low") return a.amount - b.amount;
+        return b.date.localeCompare(a.date);
+    });
+    return list;
+}
+
+function renderTransactions() {
+    let list = getFilteredSortedExpenses();
 
     const total = list.length;
     const totalPages = Math.max(1, Math.ceil(total / TRANSACTIONS_PER_PAGE));
@@ -394,17 +435,18 @@ function renderTransactions() {
     if (mobileList) {
         mobileList.innerHTML = pageItems.map(expense => `
             <article class="mobile-expense-card">
+                <label class="mobile-expense-select"><input type="checkbox" class="expense-select" data-select-expense="${safe(expense.id)}" ${selectedExpenseIds.has(String(expense.id)) ? "checked" : ""}> Select</label>
                 <div class="mobile-expense-top">
                     <div class="mobile-expense-main">
-                        <strong>${safe(expense.item || "Untitled expense")}</strong>
+                        <strong>${safe(expense.item || "Untitled expense")} ${attachmentIndicator(expense)}</strong>
                         <span>${dateText(expense.date)} · ${safe(expense.floor || "No floor")}</span>
                     </div>
                     <strong class="mobile-expense-amount">${money(expense.amount)}</strong>
                 </div>
                 <div class="mobile-expense-meta">
                     ${typeChip(expense)}
-                    ${expense.paidTo ? `<span><i class="fa-regular fa-user"></i> ${safe(expense.paidTo)}</span>` : ""}
-                    ${expense.subType ? `<span>${safe(expense.subType)}</span>` : ""}
+                    ${expense.paidTo ? `<span class="paid-to-meta"><i class="fa-solid fa-store" aria-hidden="true"></i>${safe(expense.paidTo)}</span>` : ""}
+                    ${subTypeLabel(expense)}
                 </div>
                 ${expense.remarks ? `<p class="mobile-expense-remarks">${safe(expense.remarks)}</p>` : ""}
                 <div class="mobile-expense-actions">
@@ -428,6 +470,12 @@ function renderTransactions() {
         $("nextPage").disabled = transactionPage >= totalPages;
         pagination.hidden = total <= TRANSACTIONS_PER_PAGE;
     }
+    const selectPage = $("selectCurrentPage");
+    if (selectPage) {
+        selectPage.checked = pageItems.length > 0 && pageItems.every(item => selectedExpenseIds.has(String(item.id)));
+        selectPage.indeterminate = pageItems.some(item => selectedExpenseIds.has(String(item.id))) && !selectPage.checked;
+    }
+    updateExportSelectionCount();
 }
 
 function updatePaidToSuggestions() {
@@ -437,6 +485,89 @@ function updatePaidToSuggestions() {
         .sort((a, b) => a.localeCompare(b));
     datalist.innerHTML = names.map(name => `<option value="${safe(name)}"></option>`).join("");
 }
+
+function openExportModal() {
+    updateExportSelectionCount();
+    $("exportModal").hidden = false;
+    document.body.classList.add("modal-open");
+    $("exportModalClose").focus();
+}
+function closeExportModal() {
+    $("exportModal").hidden = true;
+    if ($("billPreviewModal")?.hidden !== false && $("expenseDetailsModal")?.hidden !== false && $("noticeModal")?.hidden !== false) document.body.classList.remove("modal-open");
+}
+function updateExportSelectionCount() {
+    const count = selectedExpenseIds.size;
+    const label = $("exportSelectedCount");
+    if (label) label.textContent = `${count} transaction${count === 1 ? "" : "s"} selected across pages`;
+    const selectedOption = document.querySelector('input[name="exportScope"][value="selected"]');
+    if (selectedOption) selectedOption.disabled = count === 0;
+}
+function exportTransactions() {
+    if (!window.XLSX) {
+        toast("Excel export library could not load. Please refresh and try again.");
+        return;
+    }
+    const scope = document.querySelector('input[name="exportScope"]:checked')?.value || "all";
+    let list;
+    if (scope === "selected") {
+        list = getAllSortedExpenses().filter(item => selectedExpenseIds.has(String(item.id)));
+        if (!list.length) return toast("Please select at least one transaction to export.");
+    } else if (scope === "filtered") {
+        list = getFilteredSortedExpenses();
+        if (!list.length) return toast("There are no filtered transactions to export.");
+    } else {
+        list = getAllSortedExpenses();
+        if (!list.length) return toast("There are no transactions to export.");
+    }
+    const rows = list.map(expense => ({
+        "Date": dateText(expense.date),
+        "Item Name": expense.item || "",
+        "Floor": expense.floor || "",
+        "Type": expense.type || "",
+        "Sub Type": expense.subType || "",
+        "Quantity": Number(expense.quantity) || 0,
+        "Unit Cost (INR)": Number(expense.unitCost) || 0,
+        "Paid To": expense.paidTo || "",
+        "Amount (INR)": Number(expense.amount) || 0,
+        "Remarks": expense.remarks || "",
+        "Bills Attached": Array.isArray(expense.attachments) ? expense.attachments.length : 0
+    }));
+    const sheet = XLSX.utils.json_to_sheet(rows);
+    sheet["!cols"] = [{wch:14},{wch:28},{wch:18},{wch:20},{wch:20},{wch:12},{wch:16},{wch:26},{wch:16},{wch:40},{wch:14}];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Expenses");
+    const summary = XLSX.utils.aoa_to_sheet([
+        ["BuildLedger – Expense Export"],
+        ["Exported on", new Date().toLocaleString("en-IN")],
+        ["Export scope", scope === "all" ? "All transactions" : scope === "filtered" ? "Filtered and sorted transactions" : "Selected transactions"],
+        ["Number of transactions", rows.length],
+        ["Total amount (INR)", rows.reduce((sum, row) => sum + row["Amount (INR)"], 0)]
+    ]);
+    XLSX.utils.book_append_sheet(workbook, summary, "Summary");
+    const stamp = new Date().toISOString().slice(0,10);
+    XLSX.writeFile(workbook, `BuildLedger_Expenses_${scope}_${stamp}.xlsx`);
+    closeExportModal();
+    toast(`${rows.length} transaction${rows.length === 1 ? "" : "s"} exported to Excel.`);
+}
+
+$("exportExcelButton")?.addEventListener("click", openExportModal);
+$("exportModalClose")?.addEventListener("click", closeExportModal);
+$("exportCancelButton")?.addEventListener("click", closeExportModal);
+$("exportModal")?.addEventListener("click", event => { if (event.target.id === "exportModal") closeExportModal(); });
+$("confirmExportButton")?.addEventListener("click", exportTransactions);
+$("selectCurrentPage")?.addEventListener("change", event => {
+    const pageItems = getFilteredSortedExpenses().slice((transactionPage - 1) * TRANSACTIONS_PER_PAGE, transactionPage * TRANSACTIONS_PER_PAGE);
+    pageItems.forEach(item => event.target.checked ? selectedExpenseIds.add(String(item.id)) : selectedExpenseIds.delete(String(item.id)));
+    renderTransactions();
+});
+document.addEventListener("change", event => {
+    const checkbox = event.target.closest("[data-select-expense]");
+    if (!checkbox) return;
+    if (checkbox.checked) selectedExpenseIds.add(String(checkbox.dataset.selectExpense));
+    else selectedExpenseIds.delete(String(checkbox.dataset.selectExpense));
+    renderTransactions();
+});
 
 ["searchInput", "filterFloor", "filterType", "sortOrder"].forEach(id =>
     $(id).addEventListener(id === "searchInput" ? "input" : "change", () => { transactionPage = 1; renderTransactions(); })
@@ -529,6 +660,7 @@ async function deleteExpense(id) {
             method: "DELETE"
         });
         expenses = expenses.filter(item => String(item.id) !== String(id));
+        selectedExpenseIds.delete(String(id));
         renderDashboard();
         renderTransactions();
         toast("Expense deleted successfully." + emailNotificationText(result.emailNotification));
@@ -659,10 +791,10 @@ $("expenseForm").addEventListener("submit", async event => {
         if (removedExpenseAttachments.length) {
             for (const file of removedExpenseAttachments) {
                 try {
-                    await apiRequest("/.netlify/functions/cloudinary", {
+                    await apiRequest("/.netlify/functions/attachments", {
                         method: "DELETE", body: JSON.stringify({ publicId: file.publicId, resourceType: file.resourceType })
                     });
-                } catch (deleteError) { console.warn("Cloudinary cleanup failed:", deleteError); }
+                } catch (deleteError) { console.warn("Attachment cleanup failed:", deleteError); }
             }
         }
 
@@ -670,10 +802,10 @@ $("expenseForm").addEventListener("submit", async event => {
             expenses = expenses.map(item =>
                 String(item.id) === String(editingExpenseId) ? result.expense : item
             );
-            toast("Expense updated successfully." + emailNotificationText(result.emailNotification));
+            toast("Expense updated successfully.");
         } else {
             expenses.unshift(result.expense);
-            toast("Expense saved to MongoDB." + emailNotificationText(result.emailNotification));
+            toast("Expense saved successfully." + emailNotificationText(result.emailNotification));
         }
 
         editingExpenseId = null;
@@ -698,7 +830,7 @@ $("date").value = new Date().toISOString().slice(0, 10);
 if ($("floor")) $("floor").value = "Top Floor";
 
 
-// Cloudinary bill and receipt attachments
+// Bill and receipt attachments
 function renderExpenseAttachments() {
     const list = $("attachmentList");
     if (!list) return;
@@ -721,7 +853,7 @@ async function uploadExpenseFile(file) {
     const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
     if (!allowed.includes(file.type)) throw new Error(`${file.name}: only JPG, PNG, WEBP and PDF are allowed.`);
     if (file.size > 10 * 1024 * 1024) throw new Error(`${file.name}: file size must be 10 MB or less.`);
-    const signed = await apiRequest("/.netlify/functions/cloudinary", { method: "POST", body: JSON.stringify({}) });
+    const signed = await apiRequest("/.netlify/functions/attachments", { method: "POST", body: JSON.stringify({}) });
     const form = new FormData();
     form.append("file", file);
     form.append("api_key", signed.apiKey);
@@ -757,7 +889,7 @@ $("expenseFiles")?.addEventListener("change", async event => {
             expenseAttachments.push(uploaded);
             renderExpenseAttachments();
         }
-        showNoticeModal("Bills uploaded successfully", "Your bills are now uploaded to Cloudinary. Click Save Expense to attach them to this expense record.");
+        showNoticeModal("Bills uploaded successfully", "Your bills are ready. Click Save Expense to attach them to this expense record.");
     } catch (error) {
         toast(error.message || "File upload failed.");
     } finally {

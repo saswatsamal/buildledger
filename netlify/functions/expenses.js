@@ -134,18 +134,10 @@ exports.handler = async event => {
             );
 
             if (!result) return response(404, { success: false, message: "Expense not found." });
-            const emailNotification = await notifyAdmins({
-                db: auth.db,
-                action: "updated",
-                expense: result,
-                previousExpense: null,
-                actor: auth.user
-            });
             return response(200, {
                 success: true,
                 message: "Expense updated successfully.",
-                expense: serializeExpense(result),
-                emailNotification
+                expense: serializeExpense(result)
             });
         }
 
